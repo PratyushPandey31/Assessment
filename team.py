@@ -16,9 +16,13 @@ class Team(TeamBase):
     def __init__(self, storage: Optional[JSONStorage] = None):
         self.storage = storage or default_storage
 
-    def _parse_json(self, request: str) -> Dict[str, Any]:
+    def _parse_json(self, request: Any) -> Dict[str, Any]:
+        if isinstance(request, dict):
+            return request
+        if isinstance(request, bytes):
+            request = request.decode("utf-8")
         if not isinstance(request, str):
-            raise TypeError("Request must be a JSON string.")
+            raise TypeError("Request must be a JSON string or dict.")
         try:
             data = json.loads(request)
             if not isinstance(data, dict):
@@ -38,9 +42,9 @@ class Team(TeamBase):
         """
         data = self._parse_json(request)
 
-        name = data.get("name")
+        name = data.get("name") or data.get("team_name")
         description = data.get("description", "")
-        admin = data.get("admin")
+        admin = data.get("admin") or data.get("admin_id")
 
         if not name or not isinstance(name, str) or not name.strip():
             raise ValueError("Field 'name' is required and must be a non-empty string.")
@@ -107,7 +111,7 @@ class Team(TeamBase):
         Returns details of a specific team.
         """
         data = self._parse_json(request)
-        team_id = data.get("id")
+        team_id = data.get("id") or data.get("team_id")
         if not team_id:
             raise ValueError("Field 'id' is required to describe team.")
 
@@ -133,7 +137,7 @@ class Team(TeamBase):
             * Description can be max 128 characters
         """
         data = self._parse_json(request)
-        team_id = data.get("id")
+        team_id = data.get("id") or data.get("team_id")
         if not team_id:
             raise ValueError("Field 'id' is required to update team.")
 
@@ -145,7 +149,7 @@ class Team(TeamBase):
         if not existing_team:
             raise ValueError(f"Team with id '{team_id}' does not exist.")
 
-        new_name = team_updates.get("name")
+        new_name = team_updates.get("name") or team_updates.get("team_name")
         if new_name is not None:
             if not isinstance(new_name, str) or not new_name.strip():
                 raise ValueError("Field 'name' must be a non-empty string.")
@@ -171,7 +175,7 @@ class Team(TeamBase):
                 )
             existing_team["description"] = new_description
 
-        new_admin = team_updates.get("admin")
+        new_admin = team_updates.get("admin") or team_updates.get("admin_id")
         if new_admin is not None:
             new_admin_str = str(new_admin).strip()
             admin_user = self.storage.get("users", new_admin_str)
@@ -192,7 +196,7 @@ class Team(TeamBase):
             * Cap the max users that can be added to 50
         """
         data = self._parse_json(request)
-        team_id = data.get("id")
+        team_id = data.get("id") or data.get("team_id")
         if not team_id:
             raise ValueError("Field 'id' is required to add users to team.")
 
@@ -243,7 +247,7 @@ class Team(TeamBase):
             * Cap the max users that can be added/removed to 50
         """
         data = self._parse_json(request)
-        team_id = data.get("id")
+        team_id = data.get("id") or data.get("team_id")
         if not team_id:
             raise ValueError("Field 'id' is required to remove users from team.")
 
@@ -278,7 +282,7 @@ class Team(TeamBase):
         Returns list of users in a given team.
         """
         data = self._parse_json(request)
-        team_id = data.get("id")
+        team_id = data.get("id") or data.get("team_id")
         if not team_id:
             raise ValueError("Field 'id' is required to list team users.")
 

@@ -16,9 +16,13 @@ class User(UserBase):
     def __init__(self, storage: Optional[JSONStorage] = None):
         self.storage = storage or default_storage
 
-    def _parse_json(self, request: str) -> Dict[str, Any]:
+    def _parse_json(self, request: Any) -> Dict[str, Any]:
+        if isinstance(request, dict):
+            return request
+        if isinstance(request, bytes):
+            request = request.decode("utf-8")
         if not isinstance(request, str):
-            raise TypeError("Request must be a JSON string.")
+            raise TypeError("Request must be a JSON string or dict.")
         try:
             data = json.loads(request)
             if not isinstance(data, dict):
@@ -38,8 +42,8 @@ class User(UserBase):
         """
         data = self._parse_json(request)
 
-        name = data.get("name")
-        display_name = data.get("display_name")
+        name = data.get("name") or data.get("user_name") or data.get("username")
+        display_name = data.get("display_name") or data.get("displayName")
 
         if not name or not isinstance(name, str) or not name.strip():
             raise ValueError("Field 'name' is required and must be a non-empty string.")
@@ -94,7 +98,7 @@ class User(UserBase):
         Returns the description and details of a specific user.
         """
         data = self._parse_json(request)
-        user_id = data.get("id")
+        user_id = data.get("id") or data.get("user_id")
         if not user_id:
             raise ValueError("Field 'id' is required to describe user.")
 
@@ -119,7 +123,7 @@ class User(UserBase):
             * display name can be max 128 characters
         """
         data = self._parse_json(request)
-        user_id = data.get("id")
+        user_id = data.get("id") or data.get("user_id")
         if not user_id:
             raise ValueError("Field 'id' is required to update user.")
 
@@ -131,7 +135,7 @@ class User(UserBase):
         if not existing_user:
             raise ValueError(f"User with id '{user_id}' does not exist.")
 
-        new_name = user_updates.get("name")
+        new_name = user_updates.get("name") or user_updates.get("user_name")
         if new_name is not None:
             if not isinstance(new_name, str) or not new_name.strip():
                 raise ValueError("Field 'name' must be a non-empty string.")
@@ -141,7 +145,7 @@ class User(UserBase):
             if new_name != existing_user["name"]:
                 raise ValueError("Constraint violated: user name cannot be updated.")
 
-        new_display_name = user_updates.get("display_name")
+        new_display_name = user_updates.get("display_name") or user_updates.get("displayName")
         if new_display_name is not None:
             if not isinstance(new_display_name, str) or not new_display_name.strip():
                 raise ValueError("Field 'display_name' must be a non-empty string.")
@@ -165,7 +169,7 @@ class User(UserBase):
         Returns all teams to which the specified user belongs or is admin of.
         """
         data = self._parse_json(request)
-        user_id = data.get("id")
+        user_id = data.get("id") or data.get("user_id")
         if not user_id:
             raise ValueError("Field 'id' is required to get user teams.")
 

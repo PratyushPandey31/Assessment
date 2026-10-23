@@ -28,9 +28,13 @@ class ProjectBoard(ProjectBoardBase):
             self.out_dir = out_dir
         os.makedirs(self.out_dir, exist_ok=True)
 
-    def _parse_json(self, request: str) -> Dict[str, Any]:
+    def _parse_json(self, request: Any) -> Dict[str, Any]:
+        if isinstance(request, dict):
+            return request
+        if isinstance(request, bytes):
+            request = request.decode("utf-8")
         if not isinstance(request, str):
-            raise TypeError("Request must be a JSON string.")
+            raise TypeError("Request must be a JSON string or dict.")
         try:
             data = json.loads(request)
             if not isinstance(data, dict):
@@ -50,9 +54,9 @@ class ProjectBoard(ProjectBoardBase):
         """
         data = self._parse_json(request)
 
-        name = data.get("name")
+        name = data.get("name") or data.get("board_name")
         description = data.get("description", "")
-        team_id = data.get("team_id")
+        team_id = data.get("team_id") or data.get("team")
 
         if not name or not isinstance(name, str) or not name.strip():
             raise ValueError("Field 'name' is required and must be a non-empty string.")
@@ -110,7 +114,7 @@ class ProjectBoard(ProjectBoardBase):
             * You can only close boards with all tasks marked as COMPLETE
         """
         data = self._parse_json(request)
-        board_id = data.get("id")
+        board_id = data.get("id") or data.get("board_id")
         if not board_id:
             raise ValueError("Field 'id' is required to close board.")
 
@@ -149,9 +153,9 @@ class ProjectBoard(ProjectBoardBase):
         """
         data = self._parse_json(request)
 
-        title = data.get("title")
+        title = data.get("title") or data.get("name")
         description = data.get("description", "")
-        user_id = data.get("user_id")
+        user_id = data.get("user_id") or data.get("user")
 
         if not title or not isinstance(title, str) or not title.strip():
             raise ValueError("Field 'title' is required and must be a non-empty string.")
@@ -184,7 +188,7 @@ class ProjectBoard(ProjectBoardBase):
                 raise ValueError(f"Board with id '{board_id}' does not exist.")
         else:
             # Fallback: if only one open board exists across system or team
-            team_id = data.get("team_id")
+            team_id = data.get("team_id") or data.get("team")
             if team_id:
                 open_boards = self.storage.find_all(
                     "boards", lambda b: b.get("team_id") == str(team_id) and b.get("status") == "OPEN"
@@ -209,7 +213,7 @@ class ProjectBoard(ProjectBoardBase):
             if existing_task.get("title") == title:
                 raise ValueError(f"Constraint violated: task title '{title}' must be unique for this board.")
 
-        task_id = str(data.get("task_id")) if data.get("task_id") else str(uuid.uuid4())
+        task_id = str(data.get("task_id")) if data.get("task_id") else (str(data.get("id")) if data.get("id") and data.get("id") != board.get("id") else str(uuid.uuid4()))
         creation_time = data.get("creation_time") or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
         task_record = {
@@ -233,7 +237,7 @@ class ProjectBoard(ProjectBoardBase):
         Updates the status of a task to OPEN, IN_PROGRESS, or COMPLETE.
         """
         data = self._parse_json(request)
-        task_id = data.get("id")
+        task_id = data.get("id") or data.get("task_id")
         status = data.get("status")
 
         if not task_id:
@@ -271,7 +275,7 @@ class ProjectBoard(ProjectBoardBase):
         Returns all OPEN boards for a given team.
         """
         data = self._parse_json(request)
-        team_id = data.get("id")
+        team_id = data.get("id") or data.get("team_id")
         if not team_id:
             raise ValueError("Field 'id' is required to list boards.")
 
@@ -296,7 +300,7 @@ class ProjectBoard(ProjectBoardBase):
             {"out_file": "<name of the file created>"}
         """
         data = self._parse_json(request)
-        board_id = data.get("id")
+        board_id = data.get("id") or data.get("board_id")
         if not board_id:
             raise ValueError("Field 'id' is required to export board.")
 
